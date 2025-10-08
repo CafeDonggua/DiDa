@@ -1,0 +1,9 @@
+work_hours_start = "09:00"
+work_hours_end   = "17:00"
+slot_minutes     = 30
+grace_minutes    = 5
+timezone         = "Asia/Taipei"
+allow_same_day_retro_fill = true
+data_directory   = "./demo-data"
+database_path    = "./demo-data/dida.sqlite"
+log_path         = "./demo-data/dida.log"

@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Dida CLI 執行腳本。"""
+
+from dida.cli.main import run
+
+
+if __name__ == "__main__":
+    run()
