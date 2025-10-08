@@ -24,8 +24,20 @@ def configure_logging(log_path: Path, level: int = logging.INFO) -> None:
 
     root_logger = logging.getLogger()
     root_logger.setLevel(level)
-    root_logger.addHandler(file_handler)
-    root_logger.addHandler(console_handler)
+
+    has_file_handler = any(
+        isinstance(handler, RotatingFileHandler) and getattr(handler, "baseFilename", None) == str(log_path)
+        for handler in root_logger.handlers
+    )
+    if not has_file_handler:
+        root_logger.addHandler(file_handler)
+
+    has_console_handler = any(
+        isinstance(handler, logging.StreamHandler) and not isinstance(handler, RotatingFileHandler)
+        for handler in root_logger.handlers
+    )
+    if not has_console_handler:
+        root_logger.addHandler(console_handler)
 
 
 def get_logger(name: str) -> logging.Logger:

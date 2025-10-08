@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -12,7 +13,10 @@ from dida.models.commit import CommitEntry
 from dida.models.slot import Slot, SlotStatus
 from dida.scheduler.policies import ensure_commit_duration, should_mark_missed
 from dida.storage.repositories import CommitRepository, SlotRepository
-from dida.utils.time import get_timezone, parse_work_window
+from dida.utils.time import combine_local_datetime, parse_work_window
+
+
+logger = logging.getLogger(__name__)
 
 
 class SlotEngine:
@@ -37,11 +41,10 @@ class SlotEngine:
             return existing
 
         window = parse_work_window(self.config["work_hours_start"], self.config["work_hours_end"])
-        zone = get_timezone(self.timezone_name)
-        start_local = datetime.combine(day, window.start, tzinfo=zone)
-        end_local = datetime.combine(day, window.end, tzinfo=zone)
+        start_local = combine_local_datetime(day, window.start, self.timezone_name)
+        end_local = combine_local_datetime(day, window.end, self.timezone_name)
         if end_local <= start_local:
-            end_local += timedelta(days=1)
+            end_local = combine_local_datetime(day + timedelta(days=1), window.end, self.timezone_name)
 
         total_minutes = int((end_local - start_local).total_seconds() // 60)
         slot_count = max(1, total_minutes // self.slot_minutes)
@@ -59,7 +62,15 @@ class SlotEngine:
                 )
             )
             current_start = current_end
-        return self.slot_repo.create_many(slots)
+        created = self.slot_repo.create_many(slots)
+        logger.info(
+            "已產生 %s 個時間槽（%s 至 %s，時區：%s）",
+            len(created),
+            start_local.isoformat(),
+            current_end.isoformat(),
+            self.timezone_name,
+        )
+        return created
 
     def get_slots_for_day(self, day: date) -> list[Slot]:
         return self.slot_repo.list_for_day(day, self.timezone_name)
@@ -83,7 +94,15 @@ class SlotEngine:
         for slot in pending:
             if should_mark_missed(slot, now_utc, self.grace_minutes):
                 self.slot_repo.set_status(slot.id, SlotStatus.MISSED)
+                logger.warning(
+                    "時間槽 #%s 於 %s 已逾時並標記為 missed（deadline：%s）",
+                    slot.id,
+                    now.isoformat(),
+                    (slot.end_utc + timedelta(minutes=self.grace_minutes)).isoformat(),
+                )
                 changed += 1
+        if changed:
+            logger.info("本次逾時檢查共更新 %s 個時間槽為 missed", changed)
         return changed
 
     # -- 提交 -------------------------------------------------------------
@@ -135,6 +154,19 @@ class SlotEngine:
             commit_id=stored_commit.id,
             filled_late=mark_filled_late,
         )
+        log_template = (
+            "時間槽 #%s 已提交：Commit #%s「%s」，耗時 %s 分鐘（filled_late=%s，專案=%s，標籤=%s）"
+        )
+        logger.info(
+            log_template,
+            slot.id,
+            stored_commit.id,
+            stored_commit.title,
+            duration_minutes,
+            mark_filled_late,
+            projects or [],
+            tags or [],
+        )
         return stored_commit
 
     def retro_fill_slot(
@@ -158,7 +190,8 @@ class SlotEngine:
         if slot.filled_late:
             raise ValueError("該時間槽已補登，無法再次補登")
 
-        return self.record_commit(
+        logger.info("開始補登時間槽 #%s", slot_id)
+        commit = self.record_commit(
             slot_id=slot_id,
             title=title,
             notes=notes,
@@ -170,3 +203,5 @@ class SlotEngine:
             allow_missed=True,
             mark_filled_late=True,
         )
+        logger.info("時間槽 #%s 補登完成：Commit #%s", slot_id, commit.id)
+        return commit
