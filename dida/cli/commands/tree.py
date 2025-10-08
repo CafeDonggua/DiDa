@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import Optional
 
 import typer
@@ -11,7 +11,7 @@ from dida.cli.utils import load_runtime_config, prepare_logging
 from dida.storage.repositories import CommitRepository
 from dida.tui.tree_view import TreeApp
 from dida.tui.widgets import ProjectCommitRecord, build_project_tree, render_project_tree_plain
-from dida.utils.time import get_timezone, to_local
+from dida.utils.time import to_local
 
 
 def _resolve_since(since: Optional[str]) -> Optional[date]:
