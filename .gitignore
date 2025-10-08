@@ -1,0 +1,40 @@
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Tooling & editors
+.vscode/
+.idea/
+.python-version
+
+# Project-specific artifacts
+.codex/
+.specify/
+demo-data/
+*.sqlite
+*.log
+
+# Tests (user requested exclusion)
+tests/
+
+# Build & distribution
+build/
+dist/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Misc
+*.swp
+*~
