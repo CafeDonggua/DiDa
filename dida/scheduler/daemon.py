@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Iterable
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from dateutil import tz
 
 from dida.notify.base import get_notifier
+from dida.reporting.aggregator import DailyReport, ReportAggregator
+from dida.reporting.exporters import resolve_formats
 from dida.scheduler.slot_engine import SlotEngine
 
 
@@ -20,7 +22,10 @@ class DidaDaemon:
         self.engine = SlotEngine(config)
         self.scheduler = BackgroundScheduler(timezone=config["timezone"])
         self.notifier = get_notifier()
+        self.report_aggregator = ReportAggregator(config)
         self._running = False
+        self._closed_dates: set[date] = set()
+        self._pending_reminders: set[date] = set()
 
     def start(self) -> None:
         if self._running:
@@ -39,7 +44,80 @@ class DidaDaemon:
         return "running" if self._running else "stopped"
 
     def _tick(self) -> None:
-        now = datetime.now(tz=tz.gettz(self.engine.timezone_name))
-        changed = self.engine.mark_overdue_slots(now)
+        now_local = datetime.now(tz=tz.gettz(self.engine.timezone_name))
+        changed = self.engine.mark_overdue_slots(now_local)
         if changed:
             self.notifier.notify("Dida 錯過提醒", f"{changed} 個時間槽已逾時，需補登。")
+        self._handle_close_day(now_local)
+
+    # -- Close-day --------------------------------------------------------
+
+    def _handle_close_day(self, now_local: datetime) -> None:
+        """檢查當日前後是否需觸發日結算。"""
+        for target_date in self._candidate_dates(now_local):
+            self._process_close_day_for_date(target_date, now_local)
+
+    def _candidate_dates(self, now_local: datetime) -> Iterable[date]:
+        today = now_local.date()
+        yield today
+        yield today - timedelta(days=1)
+
+    def _process_close_day_for_date(self, target_date: date, now_local: datetime) -> None:
+        if target_date in self._closed_dates:
+            return
+
+        slots = self.engine.slot_repo.list_for_day(target_date, self.engine.timezone_name)
+        if not slots:
+            if target_date == now_local.date():
+                slots = self.engine.ensure_slots_for_day(target_date)
+            else:
+                return
+        if not slots:
+            return
+
+        last_end_utc = max(self._to_utc(slot.end_utc) for slot in slots)
+        deadline_utc = last_end_utc + timedelta(minutes=self.engine.grace_minutes)
+        if self._to_utc(now_local) < deadline_utc:
+            return
+
+        report = self.report_aggregator.build_daily_report(target_date)
+        if report.empty_slot_ids:
+            if target_date not in self._pending_reminders:
+                self._pending_reminders.add(target_date)
+                self.notifier.notify(
+                    "Dida 待補提醒",
+                    f"{target_date.isoformat()} 仍有 {len(report.empty_slot_ids)} 個時間槽為 empty，請補填或標記。",
+                )
+            return
+
+        exported_paths = self._export_daily_report(target_date, report)
+        self._pending_reminders.discard(target_date)
+        self._closed_dates.add(target_date)
+
+        summary = (
+            f"{target_date.isoformat()} 日結算完成。"
+            f"總投入 {report.total_logged_minutes} 分鐘，"
+            f"逾時 {len(report.missed_slot_ids)} 槽，"
+            f"補登 {report.filled_late_count} 槽。"
+        )
+        if exported_paths:
+            formatted_paths = "\n".join(f"- {path}" for path in exported_paths)
+            summary = f"{summary}\n匯出：\n{formatted_paths}"
+        self.notifier.notify("Dida 日結算完成", summary)
+
+    def _export_daily_report(self, target_date: date, report: DailyReport) -> list[str]:
+        """匯出自動產生的報表。"""
+        exported: list[str] = []
+        for _, suffix, renderer in resolve_formats(["md", "csv"]):
+            path = self.report_aggregator.build_export_path(target_date, suffix)
+            content = renderer(report)
+            path.write_text(content, encoding="utf-8")
+            exported.append(str(path))
+        return exported
+
+    @staticmethod
+    def _to_utc(dt: datetime) -> datetime:
+        """確保時間為 UTC aware datetime。"""
+        if dt.tzinfo is None:
+            return dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
