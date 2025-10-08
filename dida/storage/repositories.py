@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -15,7 +15,7 @@ from dida.models.relations import CommitProjectLink, CommitTagLink
 from dida.models.slot import Slot, SlotStatus
 from dida.models.tag import Tag
 from dida.storage.engine import session_scope
-from dida.utils.time import get_timezone
+from dida.utils.time import local_day_bounds
 
 
 class SlotRepository:
@@ -25,9 +25,7 @@ class SlotRepository:
         self.database_path = Path(database_path)
 
     def list_for_day(self, day: date, timezone_name: str) -> list[Slot]:
-        zone = get_timezone(timezone_name)
-        start_local = datetime.combine(day, time.min, tzinfo=zone)
-        end_local = start_local + timedelta(days=1)
+        start_local, end_local = local_day_bounds(day, timezone_name)
         start_utc = start_local.astimezone(timezone.utc)
         end_utc = end_local.astimezone(timezone.utc)
 
