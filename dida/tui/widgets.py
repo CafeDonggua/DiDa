@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import Dict, Iterable, List
+from typing import Dict, Iterable, List, Optional
 
 from dida.models.commit import CommitEntry
 from dida.models.slot import Slot, SlotStatus
@@ -21,6 +21,9 @@ class TimelineSegment:
     end_local: datetime
     label: str
     filled_late: bool = False
+    status_label: str = ""
+    status_markup: str = ""
+    detail_lines: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -48,23 +51,62 @@ def build_timeline_segments(
     slots: Iterable[Slot],
     commits: Dict[int, CommitEntry],
     timezone_name: str,
+    *,
+    project_map: Optional[Dict[int, List[str]]] = None,
+    tag_map: Optional[Dict[int, List[str]]] = None,
 ) -> List[TimelineSegment]:
     """將槽與提交資料轉換為時間軸段落。"""
+    project_map = project_map or {}
+    tag_map = tag_map or {}
+
+    status_labels = {
+        SlotStatus.COMMITTED: "已提交",
+        SlotStatus.MISSED: "逾時",
+        SlotStatus.EMPTY: "空槽",
+    }
+    status_markups = {
+        SlotStatus.COMMITTED: "[green]已提交[/]",
+        SlotStatus.MISSED: "[red]逾時[/]",
+        SlotStatus.EMPTY: "[grey62]空槽[/]",
+    }
+
     segments: List[TimelineSegment] = []
     for slot in sorted(slots, key=lambda s: s.start_utc):
         start_local = to_local(slot.start_utc, timezone_name)
         end_local = to_local(slot.end_utc, timezone_name)
-        label = ""
+
+        label: str
+        detail_lines: list[str] = []
 
         if slot.status is SlotStatus.COMMITTED and slot.commit_id and slot.commit_id in commits:
             commit = commits[slot.commit_id]
             label = commit.title
+            detail_lines.append(f"標題：{commit.title}")
+            detail_lines.append(f"時長：{commit.duration_min} 分鐘")
+            detail_lines.append(
+                f"建立時間：{to_local(commit.created_utc, timezone_name).strftime('%Y-%m-%d %H:%M')}"
+            )
             if slot.filled_late:
                 label += "（補登）"
+                detail_lines.append("補登：是")
+            else:
+                detail_lines.append("補登：否")
+
+            projects = project_map.get(slot.commit_id, [])
+            tags = tag_map.get(slot.commit_id, [])
+            if projects:
+                detail_lines.append(f"專案：{'、'.join(sorted(projects))}")
+            if tags:
+                detail_lines.append(f"標籤：{'、'.join(sorted(tags))}")
+            if commit.notes:
+                detail_lines.append(f"備註：{commit.notes}")
         elif slot.status is SlotStatus.MISSED:
             label = "逾時未提交"
+            detail_lines.append("說明：逾時未提交")
+            detail_lines.append("補登：未進行")
         else:
             label = "休息/未使用"
+            detail_lines.append("備註：暫無安排")
 
         segments.append(
             TimelineSegment(
@@ -74,6 +116,9 @@ def build_timeline_segments(
                 end_local=end_local,
                 label=label,
                 filled_late=slot.filled_late,
+                status_label=status_labels[slot.status],
+                status_markup=status_markups[slot.status],
+                detail_lines=detail_lines,
             )
         )
     return segments
@@ -112,7 +157,7 @@ def render_timeline_plain(segments: Iterable[TimelineSegment]) -> str:
     lines = []
     for segment in segments:
         duration = f"{segment.start_local.strftime('%H:%M')}–{segment.end_local.strftime('%H:%M')}"
-        status_text = {
+        status_text = segment.status_label or {
             SlotStatus.COMMITTED: "已提交",
             SlotStatus.MISSED: "逾時",
             SlotStatus.EMPTY: "空槽",
