@@ -22,6 +22,21 @@ class DummyNotifier:
         self.messages.append((title, message))
 
 
+class DummyScheduler:
+    def __init__(self) -> None:
+        self.jobs = []
+        self.started = False
+
+    def add_job(self, func, trigger, **kwargs) -> None:  # noqa: D401 - 簡化測試
+        self.jobs.append((func, trigger, kwargs))
+
+    def start(self) -> None:
+        self.started = True
+
+    def shutdown(self, wait: bool = False) -> None:
+        self.started = False
+
+
 def _prepare_day(config: dict[str, str], day: date, mark_second_as_missed: bool = True) -> None:
     engine = SlotEngine(config)
     slots = engine.ensure_slots_for_day(day)
@@ -97,3 +112,29 @@ def test_daemon_backlog_summary_next_day(monkeypatch, base_config, temp_db_path)
     assert backlog
     assert "尚有" in backlog[0]
     assert "待補時段清單" in backlog[0]
+
+
+def test_daemon_start_triggers_initial_check(monkeypatch, base_config, temp_db_path):
+    config = base_config.copy()
+    init_db(temp_db_path)
+    target_day = date(2024, 1, 1)
+    _prepare_day(config, target_day, mark_second_as_missed=False)
+
+    notifier = DummyNotifier()
+    monkeypatch.setattr("dida.scheduler.daemon.get_notifier", lambda: notifier)
+
+    daemon = DidaDaemon(config)
+    dummy_scheduler = DummyScheduler()
+    monkeypatch.setattr(daemon, "scheduler", dummy_scheduler)
+
+    called = []
+
+    def fake_handle(now):
+        called.append(now)
+
+    monkeypatch.setattr(daemon, "_handle_close_day", fake_handle)
+
+    daemon.start()
+
+    assert dummy_scheduler.started is True
+    assert called  # 確認啟動時立即檢查 backlog

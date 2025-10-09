@@ -38,6 +38,8 @@ class DidaDaemon:
         self.scheduler.start()
         self._running = True
         self.logger.info("Dida 守護程式已啟動（時區：%s）", self.engine.timezone_name)
+        now_local = datetime.now(tz=tz.gettz(self.engine.timezone_name))
+        self._handle_close_day(now_local)
 
     def stop(self) -> None:
         if not self._running:
