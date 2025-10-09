@@ -56,4 +56,8 @@ pip install -r requirements.txt
 - CLI 執行若無輸出，可先檢查 `tmp/dida/dida.log` 是否有錯誤訊息。
 - 若遇到時區或 DST 錯誤，請確認 `timezone` 設定正確，並重新執行 `dida slots list` 生成當日槽。
 - 測試環境可透過 `pytest -q` 快速驗證所有單元與整合測試。
-更多細節與未來規劃請參考 `specs/001-pasted-content-4357/spec.md` 與 `plan.md`。
+更多細節請參考：
+
+- `specs/001-pasted-content-4357/spec.md`、`plan.md`：完整規格與開發計畫
+- `docs/cli-manual.md`：CLI 指令與錯誤碼快速參考
+- （即將新增）`docs/quickstart.md`、`docs/diagrams.md`：操作案例與流程圖
