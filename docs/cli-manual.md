@@ -37,7 +37,8 @@ python -m dida.cli.main --help
 | `dida tree` | 檢視專案 → 日期 → 提交的樹狀圖。 |
 | `dida close-day` | 結算指定日期，顯示統計並可匯出報表。 |
 | `dida export` | 批次匯出日期區間的報表。 |
-| `dida daemon` | 啟動 / 停止 / 查詢守護程式。 |
+| `dida daemon` | 啟動 / 停止 / 查詢守護程式（`--block/--no-block`）。 |
+| `dida schedule` | 產生作業系統排程設定範例。 |
 
 所有指令支援 `--help` 查看詳細選項。
 
@@ -87,9 +88,11 @@ python -m dida.cli.main export --start 2024-01-01 --end 2024-01-05 --format md,c
 python -m dida.cli.main daemon start
 python -m dida.cli.main daemon stop
 python -m dida.cli.main daemon status
+python -m dida.cli.main schedule generate --platform auto --interval 5
 ```
 
 - 守護程式每分鐘檢查逾時槽，在 `槽結束 + 寬限` 時標記 `missed` 並寫入日誌、發送提醒。  
+- `daemon start` 預設在前景常駐（Ctrl+C 停止）；若搭配 `--no-block` 可立即返回，建議透過 `dida schedule generate` 產生 OS 排程腳本後交給系統定期執行。  
 - 啟動時會立即執行日結檢查：若當日或前一日仍有未補槽，會分別發送待補清單或隔日摘要（例如「尚有 3 個時間槽待補登」）。  
 - `dida.log` 記錄所有提醒、補登與日結匯出的事件，方便追蹤。
 

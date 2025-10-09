@@ -32,11 +32,12 @@
    ```
    - 生成的報表位於 `tmp/dida/reports/md/`、`tmp/dida/reports/csv/`，若檔案存在會建立 `_v2` 版本。
 
-5. **守護程式（可選，需保持終端運作）**
+5. **守護程式（可選）**
    ```bash
    python -m dida.cli.main daemon start
    # 另開視窗使用 CLI；完成後按 Ctrl+C 停止
+   # 若僅需立即啟動後返回，可使用 --no-block
    ```
-   - 守護程式啟動後每分鐘檢查逾時槽，並在跨日或啟動當下即檢查是否需日結。
+   - 守護程式啟動後每分鐘檢查逾時槽，並在啟動當下即檢查是否需日結。
 
 更多細節與錯誤排除請參考 `docs/cli-manual.md`。
