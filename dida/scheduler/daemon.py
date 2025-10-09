@@ -9,7 +9,8 @@ from typing import Any, Iterable
 from apscheduler.schedulers.background import BackgroundScheduler
 from dateutil import tz
 
-from dida.notify.base import get_notifier
+from dida.models.slot import SlotStatus
+from dida.notify.base import format_backlog_summary, format_pending_slots, get_notifier
 from dida.reporting.aggregator import DailyReport, ReportAggregator
 from dida.reporting.exporters import resolve_formats
 from dida.scheduler.slot_engine import SlotEngine
@@ -93,10 +94,20 @@ class DidaDaemon:
         if report.empty_slot_ids:
             if target_date not in self._pending_reminders:
                 self._pending_reminders.add(target_date)
-                reminder = (
-                    f"{target_date.isoformat()} 仍有 {len(report.empty_slot_ids)} 個時間槽為 empty，請補填或標記。"
-                )
-                self.logger.info("待補提醒：%s", reminder)
+                pending_slots = [
+                    slot
+                    for slot in slots
+                    if slot.status in (SlotStatus.EMPTY, SlotStatus.MISSED)
+                ]
+                if target_date == now_local.date():
+                    prefix = (
+                        f"{target_date.isoformat()} 仍有 {len(report.empty_slot_ids)} 個時間槽為空，請補填或標記。"
+                    )
+                else:
+                    prefix = f"{target_date.isoformat()} {format_backlog_summary(len(pending_slots))}"
+                details = format_pending_slots(pending_slots, self.engine.timezone_name)
+                reminder = f"{prefix}\n{details}"
+                self.logger.info("待補提醒：%s", reminder.replace("\n", " | "))
                 self.notifier.notify("Dida 待補提醒", reminder)
             return
 

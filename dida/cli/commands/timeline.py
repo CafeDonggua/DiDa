@@ -42,9 +42,18 @@ def register(app: typer.Typer) -> None:
         slots = engine.ensure_slots_for_day(target_date)
 
         commit_ids = {slot.commit_id for slot in slots if slot.commit_id}
-        commits = CommitRepository(engine.database_path).get_many(commit_ids)
+        commit_repo = CommitRepository(engine.database_path)
+        commits = commit_repo.get_many(commit_ids)
+        project_map = commit_repo.list_projects_for_commits(commit_ids)
+        tag_map = commit_repo.list_tags_for_commits(commit_ids)
 
-        segments = build_timeline_segments(slots, commits, timezone_name)
+        segments = build_timeline_segments(
+            slots,
+            commits,
+            timezone_name,
+            project_map=project_map,
+            tag_map=tag_map,
+        )
 
         if tui:
             TimelineApp(list(segments)).run()

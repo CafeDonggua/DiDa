@@ -55,7 +55,12 @@ def format_pending_slots(slots: list[Slot], timezone_name: str) -> str:
     lines = ["待補時段清單："]
     for slot in sorted(slots, key=lambda s: s.start_utc):
         local = to_local(slot.start_utc, timezone_name)
-        status = "逾時" if slot.status is SlotStatus.MISSED else slot.status.value
+        if slot.status is SlotStatus.MISSED:
+            status = "逾時"
+        elif slot.status is SlotStatus.EMPTY:
+            status = "空槽"
+        else:
+            status = slot.status.value
         lines.append(f"- {local.strftime('%Y-%m-%d %H:%M')} [{status}]")
     return "\n".join(lines)
 
