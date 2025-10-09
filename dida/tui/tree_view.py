@@ -13,12 +13,12 @@ class TreeApp(App):
 
     def __init__(self, nodes: list[ProjectNode]):
         super().__init__()
-        self._nodes = nodes
+        self._project_nodes = nodes
 
     def compose(self) -> ComposeResult:
         yield Header()
         tree = Tree("專案概覽")
-        for project in self._nodes:
+        for project in self._project_nodes:
             project_label = f"{project.name}（{project.total_duration} 分）"
             project_node = tree.root.add(project_label)
             for day in project.children:
