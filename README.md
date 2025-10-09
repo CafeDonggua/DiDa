@@ -43,7 +43,7 @@ pip install -r requirements.txt
   - `grace_minutes`：逾時寬限分鐘數。
   - `timezone`：時區（IANA 名稱，例如 `Asia/Taipei`）。
   - `data_directory`、`database_path`、`log_path`：資料庫與日誌儲存位置。
-- 所有提交與槽資料儲存在 SQLite (`tmp/dida/dida.sqlite`)，日誌輸出至 `tmp/dida/dida.log`，匯出報表預設寫入 `tmp/dida/reports/`。
+- 所有提交與槽資料儲存在 SQLite (`tmp/dida/dida.sqlite`)，日誌輸出至 `tmp/dida/dida.log`，匯出報表預設寫入 `tmp/dida/reports/md/`、`tmp/dida/reports/csv/`。若同日重複匯出會自動建立 `_v2` 等版本檔。
 - 環境變數可用 `DIDA_<KEY>` 覆寫設定（例如 `DIDA_timezone=America/Los_Angeles`）。
 
 ## 日誌與報表
