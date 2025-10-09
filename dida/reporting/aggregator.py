@@ -74,11 +74,22 @@ class ReportAggregator:
         return self.reports_directory
 
     def build_export_path(self, target_date: date, extension: str, output_dir: Path | None = None) -> Path:
-        """以預設命名規則產生輸出檔案路徑。"""
-        base_dir = Path(output_dir) if output_dir else self.ensure_reports_directory()
-        base_dir.mkdir(parents=True, exist_ok=True)
+        """以預設命名規則產生輸出檔案路徑，若檔案存在則建立版本化副本。"""
         suffix = extension.removeprefix(".")
-        return base_dir / f"{target_date.isoformat()}.{suffix}"
+        if output_dir:
+            base_dir = Path(output_dir)
+        else:
+            reports_base = self.ensure_reports_directory()
+            base_dir = reports_base / suffix
+        base_dir.mkdir(parents=True, exist_ok=True)
+
+        stem = target_date.isoformat()
+        candidate = base_dir / f"{stem}.{suffix}"
+        version = 2
+        while candidate.exists():
+            candidate = base_dir / f"{stem}_v{version}.{suffix}"
+            version += 1
+        return candidate
 
     # -- 主邏輯 ----------------------------------------------------------
 

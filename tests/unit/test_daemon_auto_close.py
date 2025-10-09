@@ -57,8 +57,8 @@ def test_daemon_auto_closes_day(monkeypatch, base_config, temp_db_path):
 
     assert any("日結算完成" in title for title, _ in notifier.messages)
     reports_dir = Path(config["data_directory"]) / "reports"
-    assert (reports_dir / "2024-01-01.md").exists()
-    assert (reports_dir / "2024-01-01.csv").exists()
+    assert (reports_dir / "md" / "2024-01-01.md").exists()
+    assert (reports_dir / "csv" / "2024-01-01.csv").exists()
 
 
 def test_daemon_pending_reminder_same_day(monkeypatch, base_config, temp_db_path):
