@@ -1,6 +1,13 @@
 # Dida
 
-固定時間槽的工作紀錄與日結算 CLI/TUI 工具。本文件說明目前交付版本（完成 US1）可使用的功能與操作方式。
+Dida 是一套以固定時間槽為核心的本機工作紀錄工具，提供 CLI 與 Textual TUI 介面，協助你準時提交、補登並產生日結報表。目前版本已完成 US1～US3 與 Phase 6 的收尾工作，可在 Windows、macOS 與 Linux 下運作。
+
+## 核心功能
+- **時間槽管理**：依設定自動產生槽，支援 `dida commit`、逾時判定與 `dida retro-fill` 補登（一次限制）。
+- **視覺化檢視**：`dida timeline`、`dida tree` 提供純文字與 TUI 介面，顯示顏色狀態、補登標記、專案/標籤統計。
+- **日結與匯出**：`dida close-day`、`dida export` 產生 Markdown/CSV 報表，重複匯出時會建立 `_v2` 等版本檔。
+- **自動提醒**：守護程式每分鐘檢查逾時槽，啟動時即同步 backlog。可搭配 `dida schedule generate` 產生 Windows/macOS/Linux 的排程指令。
+- **文件與範例**：提供 Quickstart、CLI 手冊、Mermaid 圖示，以及 `examples/dida_sample_day/` 範例資料。
 
 ## 安裝與環境
 - 建議使用 Python 3.11，並以虛擬環境隔離依賴。
@@ -14,21 +21,23 @@ pip install -r requirements.txt
 
 - 入口腳本位於 `bin/dida`，亦可透過 `python -m dida.cli.main` 直接啟動。
 
-## 初次使用流程
-1. 執行 `bin/dida --help` 確認 CLI 可用。
-2. 透過 `dida slots list` 產生並檢視今日時間槽。
-3. 視需要以 `dida daemon start` 啟動常駐守護程式，負責每分鐘檢查逾時槽並於日終自動結算。
-4. 依提醒或手動使用 `dida commit --slot <ID> --title <標題>` 提交工作紀錄。
-5. 若有逾時且尚未補登，可用 `dida retro-fill` 於當日完成一次補登。
+## Quickstart（最短路徑）
+1. `python -m dida.cli.main slots list`：初始化資料庫並產生今日時間槽。
+2. `dida commit` + `dida retro-fill`：提交與補登，演練逾時情境。
+3. `dida timeline --tui` / `dida tree --tui`：檢視可視化介面與補登標記。
+4. `dida close-day --date $(date +%Y-%m-%d) --export md,csv`：產生日結報表至 `tmp/dida/reports/md|csv/`。
+5. （可選）`dida schedule generate --platform auto --interval 5`：依指示建立 OS 排程，定期啟動 daemon。
+6. 參考 `docs/quickstart.md`、`docs/cli-manual.md` 取得完整流程與指令說明；若需要示範資料，可直接使用 `examples/dida_sample_day/` 中的範例報表。
 
 ## 常用指令速覽
-- `dida daemon start|stop|status`：啟動、停止或查詢守護程式狀態，守護程式會發送逾時提醒並在日結後匯出報表。
+- `dida daemon start|stop|status`：啟動、停止或查詢守護程式，預設前景常駐；搭配 `--no-block` 可立即返回。
+- `dida schedule generate --platform auto --interval 5`：產生 Windows/macOS/Linux 的排程設定範例。
 - `dida slots list [--date YYYY-MM-DD] [--status empty|missed|committed]`：檢視指定日期的時間槽；`slots mark --slot <ID> --status missed` 可手動標記。
 - `dida commit --slot <ID> --title <標題> [--duration 分鐘] [--project ...] [--tags ...]`：對時間槽提交紀錄，預設使用槽長度為時長。
 - `dida retro-fill --slot <ID> --title <標題> --duration 分鐘`：針對逾時槽進行一次補登，系統會自動標記為補登並記錄相關專案/標籤。
 - `dida timeline [--today/--date] [--tui]`、`dida tree [--since YYYY-MM-DD] [--project 名稱]`：以純文字或 Textual TUI 檢視時間軸與專案樹狀圖。
-- `dida close-day [--date YYYY-MM-DD] [--export md,csv]`：手動結算指定日期並顯示統計，可選擇立即輸出報表。
-- `dida export --start YYYY-MM-DD [--end YYYY-MM-DD] --format md,csv [--output 路徑]`：批次匯出多日報表（Markdown、CSV）。
+- `dida close-day [--date YYYY-MM-DD] [--export md,csv]`：手動結算指定日期並顯示統計，可選擇立即輸出報表（自動版本化）。
+- `dida export --start YYYY-MM-DD [--end YYYY-MM-DD] --format md,csv [--output 路徑]`：批次匯出多日報表。
 
 ## 可視化與提醒行為
 - 守護程式啟動後每分鐘檢查逾時槽，抵達「槽結束 + 寬限」即標記為 `missed` 並寫入日誌；當日所有槽完成時會自動匯出報表，若仍有 `empty` 或 `missed` 槽則會附上待補清單提醒。隔日啟動 CLI 時，也會集中提示仍待補的時間槽（例如「尚有 3 個時間槽待補登」）。
@@ -56,4 +65,10 @@ pip install -r requirements.txt
 - CLI 執行若無輸出，可先檢查 `tmp/dida/dida.log` 是否有錯誤訊息。
 - 若遇到時區或 DST 錯誤，請確認 `timezone` 設定正確，並重新執行 `dida slots list` 生成當日槽。
 - 測試環境可透過 `pytest -q` 快速驗證所有單元與整合測試。
-更多細節與未來規劃請參考 `specs/001-pasted-content-4357/spec.md` 與 `plan.md`。
+
+更多細節請參考：
+
+- `specs/001-pasted-content-4357/spec.md`、`plan.md`：完整規格與開發計畫
+- `docs/cli-manual.md`：CLI 指令、錯誤碼與排程指南
+- `docs/quickstart.md`、`docs/diagrams.md`：一步完成流程與 Mermaid 圖示
+- `examples/dida_sample_day/`：範例設定與匯出報表，可直接複製測試

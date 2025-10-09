@@ -10,6 +10,7 @@ from dida.cli.commands import commit as commit_cmd
 from dida.cli.commands import daemon
 from dida.cli.commands import export as export_cmd
 from dida.cli.commands import retro_fill
+from dida.cli.commands import schedule as schedule_cmd
 from dida.cli.commands import slots as slots_cmd
 from dida.cli.commands import timeline as timeline_cmd
 from dida.cli.commands import tree as tree_cmd
@@ -28,6 +29,7 @@ timeline_cmd.register(app)
 tree_cmd.register(app)
 close_day.register(app)
 export_cmd.register(app)
+app.add_typer(schedule_cmd.app, name="schedule")
 
 
 @app.callback()

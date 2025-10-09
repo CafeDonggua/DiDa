@@ -1,0 +1,8 @@
+work_hours_start = "09:00"
+work_hours_end = "12:00"
+slot_minutes = 30
+grace_minutes = 5
+timezone = "Asia/Taipei"
+data_directory = "{{DATA_DIR}}"
+database_path = "{{DATA_DIR}}/dida.sqlite"
+log_path = "{{DATA_DIR}}/dida.log"

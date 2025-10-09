@@ -22,9 +22,8 @@ env/
 demo-data/
 *.sqlite
 *.log
-
-# Tests (user requested exclusion)
-tests/
+# Local runtime folder
+tmp/
 
 # Build & distribution
 build/

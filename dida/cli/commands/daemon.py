@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Optional
 
 import typer
@@ -28,13 +29,31 @@ def _reset_daemon() -> None:
 
 
 @app.command()
-def start(config: Optional[str] = typer.Option(None, "--config", "-c", help="指定設定檔路徑。")) -> None:
+def start(
+    config: Optional[str] = typer.Option(None, "--config", "-c", help="指定設定檔路徑。"),
+    block: bool = typer.Option(
+        True,
+        "--block/--no-block",
+        help="是否在前景保持執行（預設會常駐，Ctrl+C 可停止）。",
+    ),
+) -> None:
     """啟動守護程式。"""
     runtime_config = load_runtime_config(config)
     prepare_logging(runtime_config)
     daemon = _get_daemon(runtime_config)
     daemon.start()
-    typer.echo("守護程式已啟動。")
+    if not block:
+        typer.echo("守護程式已啟動。")
+        return
+
+    typer.echo("守護程式已啟動，按 Ctrl+C 停止。")
+    try:
+        while True:
+            time.sleep(1)
+    except KeyboardInterrupt:
+        typer.echo("收到中斷，正在停止守護程式…")
+        daemon.stop()
+        typer.echo("守護程式已停止。")
 
 
 @app.command()
